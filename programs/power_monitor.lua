@@ -280,6 +280,11 @@ local function display(target, state_painter, current, trend, load)
     local offset_load
     local load_extreme = false
 
+    if load > MAX_LOAD_DISPLAYED then
+        load = MAX_LOAD_DISPLAYED
+        load_extreme = true
+    end
+
     if load == 0 then
         offset_load = 2
 
@@ -295,11 +300,6 @@ local function display(target, state_painter, current, trend, load)
         offset_load = 1
     else
         offset_load = 0
-
-        if load > MAX_LOAD_DISPLAYED then
-            load = MAX_LOAD_DISPLAYED
-            load_extreme = true
-        end
     end
 
     state_painter:store("OFFSET_LOAD", { x = offset_load })
@@ -425,19 +425,8 @@ if pocket then
 
                 metrics_outgoing.tier = SUBSTATION_TIER
 
-                local current_terminal = term.current()
-
-                if not painted_template then
-                    term.setBackgroundColor(colors.black)
-                    term.setTextColor(colors.white)
-                    R_terminal.reset_terminal()
-
-                    painter_template_pocket:repaint(current_terminal)
-                    painted_template = true
-                end
-
                 display(
-                    current_terminal,
+                    term.current(),
                     painter_state_pocket,
                     R_math.round(percentage * 100, PRECISION_PERCENTS),
                     R_math.round(trend * 100, PRECISION_PERCENTS),
@@ -494,6 +483,15 @@ if pocket then
         end,
         -- body
         function()
+            if not painted_template then
+                term.setBackgroundColor(colors.black)
+                term.setTextColor(colors.white)
+                R_terminal.reset_terminal()
+
+                painter_template_pocket:repaint(term.current())
+                painted_template = true
+            end
+
             if tick == 1 then
                 -- Request the latest values from the target computer, which will trigger a display update via the data callback
                 comms_api.send(target_id, COMMS_SUBSTATION_VALUES_REQUEST)
