@@ -238,7 +238,7 @@
         },
         {
             "name": "lib.dr.canvas",
-            "version": 24,
+            "version": 25,
             "url": "$REPO$/lib/dr/canvas.lua",
             "install": "lib/dr/canvas.lua",
             "config": "",

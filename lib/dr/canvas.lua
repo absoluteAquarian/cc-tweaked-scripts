@@ -837,6 +837,29 @@ function PixelCanvas:new(width, height, fg, bg, transparent)
 
     --  TexelCanvas Overrides
 
+    --- [override] Clears the canvas
+    --- @param transparent boolean?  If <code>true</code>, the canvas will be cleared to a transparent state; otherwise, the canvas will be cleared to the default foreground and background colors
+    function instance:clear(transparent)
+        self.base:clear(transparent)
+
+        -- Always invalidate the pixel maps
+
+        local fg = self.fg
+        local bg = self.bg
+
+        for y = 1, self.base.texel_height do
+            local state_row = self.map.texel_state[y]
+            local fg_row = self.map.texel_fg[y]
+            local bg_row = self.map.texel_bg[y]
+
+            for x = 1, self.base.texel_width do
+                state_row[x] = INVALID_TEXEL_STATE
+                fg_row[x] = fg
+                bg_row[x] = bg
+            end
+        end
+    end
+
     --- @private
     --- @param x integer
     --- @param char string
