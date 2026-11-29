@@ -143,8 +143,8 @@ local function loop_forever(wait_interval, init, body, sleep_watcher, quit)
 
     if killed then
         -- Tabs not viewed force the shell to wait for user input before they're allowed to close, for whatever reason
-        os.queueEvent("key", keys.space)
-        os.queueEvent("char", " ")
+        --os.queueEvent("key", keys.space)
+        --os.queueEvent("char", " ")
         return
     end
 
