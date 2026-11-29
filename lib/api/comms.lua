@@ -1,4 +1,5 @@
-local exec = require "lib.exec"
+local exec_api = require "lib.api.exec"
+
 local trace = require "lib.trace"
 
 --- @class PeripheralModem

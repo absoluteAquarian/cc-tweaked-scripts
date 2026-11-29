@@ -3,12 +3,13 @@
     [
         {
             "name": "launcher",
-            "version": 5,
+            "version": 6,
             "url": "$REPO$/launcher.lua",
             "install": "launcher.lua",
             "config": "",
             "deps":
             [
+                "lib.api.kill",
                 "lib.config",
                 "lib.string",
                 "lib.table"
@@ -164,6 +165,29 @@
             "deps":
             [
                 "lib.exec",
+                "lib.trace"
+            ]
+        },
+        {
+            "name": "lib.api.exec",
+            "version": 1,
+            "url": "$REPO$/lib/api/exec.lua",
+            "install": "lib/api/exec.lua",
+            "config": "",
+            "deps":
+            [
+                "lib.class"
+            ]
+        },
+        {
+            "name": "lib.api.kill",
+            "version": 1,
+            "url": "$REPO$/lib/api/kill.lua",
+            "install": "lib/api/kill.lua",
+            "config": "",
+            "deps":
+            [
+                "lib.api.exec",
                 "lib.trace"
             ]
         },
@@ -330,15 +354,16 @@
         },
         {
             "name": "lib.exec",
-            "version": 16,
+            "version": 17,
             "url": "$REPO$/lib/exec.lua",
             "install": "lib/exec.lua",
             "config": "",
             "deps":
             [
+                "lib.api.exec",
+                "lib.api.kill",
                 "lib.cc.monitor",
                 "lib.cc.terminal",
-                "lib.class",
                 "lib.handler"
             ]
         },

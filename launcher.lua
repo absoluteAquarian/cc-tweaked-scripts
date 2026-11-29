@@ -1,3 +1,5 @@
+local kill_api = require "lib.api.kill"
+
 local completion = require "cc.completion"
 
 local config = require "lib.config"
@@ -8,6 +10,7 @@ local function print_launcher_actions()
     print("Usage: launcher <action>")
     print("  run - Executes a chosen program")
     print("  config - Opens the config file for a chosen program")
+    print("  kill - Closes all active programs")
     print()
 end
 
@@ -74,6 +77,10 @@ elseif action == "config" then
     local pid = shell.openTab("edit", path)
     multishell.setTitle(pid, program .. " [config]")
     multishell.setFocus(pid)
+elseif action == "kill" then
+    print("Forcing all programs to close...")
+
+    os.queueEvent(kill_api.consts.EVENT_FORCE_QUIT)
 else
     print_launcher_actions()
 end

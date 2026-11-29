@@ -1,117 +1,11 @@
+local exec_api = require "lib.api.exec"
+local kill_api = require "lib.api.kill"
+
 local R_monitor = require "lib.cc.monitor"
 local R_terminal = require "lib.cc.terminal"
 
-local class = require "lib.class"
 local handler = require "lib.handler"
 local trace = require "lib.trace"
-
---- @class EventWatcherDefinition : ClassDefinition
---- @field base nil
---- @field class EventWatcherDefinition
-local EventWatcher = class.class("EventWatcher")
-
---- @class EventContext  A table representing an entry in an EventWatcher
---- @field event string  The name of the event being watched
---- @field predicate fun(...)  The function to invoke when the event is pulled, with the event parameters passed as arguments
-
---- @class PulledEvent  An event pulled via os.pullEvent() or os.pullEventRaw()
---- @field [1] string  The name of the pulled event
---- @field [integer] any  For indices > 1, the parameters of the pulled event
-
---- [override] Creates a new EventWatcher instance
---- @return EventWatcher
-function EventWatcher:new()
-    --- @class EventWatcher : ClassInstance
-    --- @field base nil
-    --- @field class EventWatcherDefinition
-    --- @field this EventWatcher
-    local instance = self:create_instance()
-
-    --- @private
-    --- @type table<string, (fun(...))[]>  The map of event names to predicates to invoke when that event is pulled
-    instance.map = {}
-
-    --- @private
-    --- @type integer  How many events have been registered to this EventWatcher
-    instance._count = 0
-
-    --- @private
-    --- Registers a new predicate for the given event name
-    --- @param name string
-    --- @param predicate fun(...)
-    function instance:register(name, predicate)
-        local list = self.map[name]
-        if not list then
-            list = {}
-            self.map[name] = list
-        end
-        table.insert(list, predicate)
-        self._count = self._count + 1
-    end
-
-    --- Adds the events to the list of events to watch
-    --- @param contexts EventContext[]  The contexts for each event
-    --- @return EventWatcher
-    function instance:add(contexts)
-        if (not contexts) or #contexts == 0 then return self end
-        for _, context in ipairs(contexts) do
-            self:register(context.event, context.predicate)
-        end
-        return self
-    end
-
-    --- Returns whether this EventWatcher is watching any events
-    --- @return boolean
-    function instance:any()
-        return self._count > 0
-    end
-
-    --- Returns how many events have been registered to this EventWatcher
-    --- @return integer
-    function instance:count()
-        return self._count
-    end
-
-    --- Adds the given predicate to the list of predicates for the given event name(s)
-    --- @param name_or_names string|(string[])  The name(s) of the event(s) to watch
-    --- @param predicate fun(...)  The function to invoke when the event is pulled
-    --- @return EventWatcher
-    function instance:listen(name_or_names, predicate)
-        if not name_or_names then
-            error("No events were specified to listen for", 2)
-        end
-        if not predicate then
-            error("No predicate was specified", 2)
-        end
-
-        if type(name_or_names) == "string" then
-            -- The predicate is registered for a single event
-            self:register(name_or_names, predicate)
-        else
-            -- The predicate is registered for multiple events
-            for _, name in ipairs(name_or_names) do
-                self:register(name, predicate)
-            end
-        end
-        return self
-    end
-
-    --- Checks the given event against the registered predicates, invoking any matching predicates with the event parameters
-    --- @param event PulledEvent  The event to check
-    function instance:check_pulled_event(event)
-        local name = event[1]
-        if name == nil then return end
-
-        local predicates = self.map[name]
-        if predicates then
-            for _, predicate in ipairs(predicates) do
-                predicate(table.unpack(event, 2))
-            end
-        end
-    end
-
-    return instance
-end
 
 --- @param seconds number
 --- @param watcher EventWatcher
@@ -128,6 +22,9 @@ local function sleep_with_polling(seconds, watcher)
     end
 end
 
+--- @type EventWatcher
+local catch_watcher = nil
+
 --- @param wait_interval (fun() : integer)|integer
 --- @param init fun()?
 --- @param body fun() : boolean?
@@ -137,7 +34,20 @@ local function loop_forever(wait_interval, init, body, sleep_watcher, quit)
     if type(wait_interval) == "number" and wait_interval < 1 then wait_interval = 1 end
 
     local running = true
+    local killed = false
     local has_init = false
+
+    if not sleep_watcher then
+        sleep_watcher = exec_api.class.EventWatcher:new()
+    end
+
+    sleep_watcher:listen(
+        kill_api.consts.EVENT_FORCE_QUIT,
+        function()
+            killed = true
+            running = false
+        end
+    )
 
     while running do
         handler.try {
@@ -161,19 +71,16 @@ local function loop_forever(wait_interval, init, body, sleep_watcher, quit)
                     ticks = wait_interval
                 end
 
-                if sleep_watcher and sleep_watcher:any() then
-                    sleep_with_polling(ticks / 20, sleep_watcher)
-                else
-                    sleep(ticks / 20)
-                end
+                sleep_with_polling(ticks / 20, sleep_watcher)
             end,
             -- catch
             function(error)
                 R_monitor.bsod_external_monitors()
 
-                error = trace.trim_error_message(error, 13, 32)
+                error = trace.trim_error_message(error, not pocket and 13 or 6, not pocket and 32 or 16)
 
                 local valid = false
+
                 while not valid do
                     R_terminal.reset_terminal()
 
@@ -183,14 +90,31 @@ local function loop_forever(wait_interval, init, body, sleep_watcher, quit)
                     print("r -> restart")
                     print("q -> quit")
 
-                    local _, key = os.pullEvent("key")
+                    if not catch_watcher then
+                        catch_watcher = exec_api.class.EventWatcher:new()
+                            :listen(
+                                "key",
+                                --- @param key number
+                                function (key)
+                                    if key == keys.q then
+                                        valid = true
+                                        running = false
+                                    elseif key == keys.r then
+                                        valid = true
+                                        has_init = false
+                                    end
+                                end
+                            )
+                            :listen(
+                                kill_api.consts.EVENT_FORCE_QUIT,
+                                function()
+                                   killed = true
+                                end
+                            )
+                    end
 
-                    if key == keys.q then
-                        valid = true
-                        running = false
-                    elseif key == keys.r then
-                        valid = true
-                        has_init = false
+                    while not valid and not killed do
+                        sleep_with_polling(1 / 20.0, catch_watcher)
                     end
 
                     if valid then
@@ -198,6 +122,11 @@ local function loop_forever(wait_interval, init, body, sleep_watcher, quit)
                         os.queueEvent("FAKE_EVENT")
                         os.pullEvent("FAKE_EVENT")
                         R_terminal.reset_terminal()
+                    end
+
+                    if killed then
+                        running = false
+                        return true
                     end
 
                     if not running then
@@ -211,13 +140,15 @@ local function loop_forever(wait_interval, init, body, sleep_watcher, quit)
         }
     end
 
+    if killed then return end
+
     if quit then quit() end
 end
 
 local module_table = {
     --- The classes defined by this module
     class = {
-        EventWatcher = EventWatcher
+        EventWatcher = exec_api.class.EventWatcher  -- Backwards compatibility
     }
 }
 
