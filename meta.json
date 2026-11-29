@@ -3,7 +3,7 @@
     [
         {
             "name": "launcher",
-            "version": 6,
+            "version": 7,
             "url": "$REPO$/launcher.lua",
             "install": "launcher.lua",
             "config": "",

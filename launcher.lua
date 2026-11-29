@@ -24,6 +24,15 @@ end
 
 local action = arg[1]
 
+if action == "kill" then
+    print("Forcing all programs to close...")
+
+    os.queueEvent(kill_api.consts.EVENT_FORCE_QUIT)
+
+    print()
+    return
+end
+
 --- @type string
 local directory = fs.getDir(shell.getRunningProgram())
 if directory == "" then directory = "." end
@@ -77,10 +86,6 @@ elseif action == "config" then
     local pid = shell.openTab("edit", path)
     multishell.setTitle(pid, program .. " [config]")
     multishell.setFocus(pid)
-elseif action == "kill" then
-    print("Forcing all programs to close...")
-
-    os.queueEvent(kill_api.consts.EVENT_FORCE_QUIT)
 else
     print_launcher_actions()
 end
