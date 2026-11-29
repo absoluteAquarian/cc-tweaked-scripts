@@ -354,7 +354,7 @@
         },
         {
             "name": "lib.exec",
-            "version": 17,
+            "version": 18,
             "url": "$REPO$/lib/exec.lua",
             "install": "lib/exec.lua",
             "config": "",

@@ -119,6 +119,7 @@ local function loop_forever(wait_interval, init, body, sleep_watcher, quit)
 
                     if valid then
                         -- Flush the event queue so that the entered key is consumed
+                        os.queueEvent("key", keys.space)
                         os.queueEvent("FAKE_EVENT")
                         os.pullEvent("FAKE_EVENT")
                         R_terminal.reset_terminal()
@@ -140,7 +141,12 @@ local function loop_forever(wait_interval, init, body, sleep_watcher, quit)
         }
     end
 
-    if killed then return end
+    if killed then
+        -- Tabs not viewed force the shell to wait for user input before they're allowed to close, for whatever reason
+        os.queueEvent("key", keys.space)
+        os.queueEvent("char", " ")
+        return
+    end
 
     if quit then quit() end
 end
